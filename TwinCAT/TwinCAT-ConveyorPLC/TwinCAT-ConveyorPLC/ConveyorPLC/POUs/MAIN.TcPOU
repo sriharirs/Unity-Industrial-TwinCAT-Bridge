@@ -1,0 +1,75 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="MAIN" Id="{ce002b43-f4dc-4310-9b1d-31b13db6d2ae}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM MAIN
+VAR CONSTANT
+    ST_STOP  : INT := 0;
+    ST_RUN   : INT := 1;
+    ST_FAULT : INT := 2;
+    fCycleSec    : REAL := 0.01;   // PlcTask cycle time in seconds
+    fRampPerSec  : REAL := 1.5;    // speed change per second
+END_VAR
+VAR
+    // ---- Commands written by Unity over ADS (PLC clears them after use) ----
+    {attribute 'symbol' := 'readwrite'}
+    bStartCmd  : BOOL;
+    {attribute 'symbol' := 'readwrite'}
+    bStopCmd   : BOOL;
+    {attribute 'symbol' := 'readwrite'}
+    bResetCmd  : BOOL;
+    {attribute 'symbol' := 'readwrite'}
+    bFaultCmd  : BOOL;
+    // ---- Sensor input written by Unity ----
+    {attribute 'symbol' := 'readwrite'}
+    bSensor    : BOOL;
+    // ---- Status read by Unity ----
+    {attribute 'symbol' := 'readwrite'}
+    nState     : INT := 0;          // 0 = Stop, 1 = Run, 2 = Fault
+    {attribute 'symbol' := 'readwrite'}
+    fSpeed     : REAL := 0.0;       // 0.0 .. 1.0
+    {attribute 'symbol' := 'readwrite'}
+    nPartCount : DINT := 0;
+    // ---- Internal ----
+    rtSensor   : R_TRIG;
+    fTarget    : REAL;
+    fStep      : REAL;
+END_VAR]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[// ---- State machine ----
+CASE nState OF
+    ST_STOP:
+        IF bStartCmd THEN nState := ST_RUN; END_IF
+    ST_RUN:
+        IF bStopCmd THEN nState := ST_STOP; END_IF
+    ST_FAULT:
+        IF bResetCmd THEN nState := ST_STOP; END_IF
+END_CASE
+
+// A fault always wins
+IF bFaultCmd THEN nState := ST_FAULT; END_IF
+
+// Commands are one-shot: clear them after they've been handled
+bStartCmd := FALSE;
+bStopCmd  := FALSE;
+bResetCmd := FALSE;
+bFaultCmd := FALSE;
+
+// ---- Speed ramp (faults brake 3x faster) ----
+IF nState = ST_RUN THEN fTarget := 1.0; ELSE fTarget := 0.0; END_IF
+fStep := fRampPerSec * fCycleSec;
+IF nState = ST_FAULT THEN fStep := fStep * 3.0; END_IF
+
+IF fSpeed < fTarget THEN
+    fSpeed := MIN(fSpeed + fStep, fTarget);
+ELSIF fSpeed > fTarget THEN
+    fSpeed := MAX(fSpeed - fStep, fTarget);
+END_IF
+
+// ---- Part counter: count rising edges of the sensor ----
+rtSensor(CLK := bSensor);
+IF rtSensor.Q THEN
+    nPartCount := nPartCount + 1;
+END_IF]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

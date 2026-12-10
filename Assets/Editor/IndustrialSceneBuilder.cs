@@ -77,7 +77,7 @@ public static class IndustrialSceneBuilder
         Prim(PrimitiveType.Cylinder, "Shaft", rotor, Vector3.zero, new Vector3(0.1f, 0.15f, 0.1f), steelMat);
         Prim(PrimitiveType.Cube, "ShaftMarker", rotor, new Vector3(0.08f, 0, 0), new Vector3(0.05f, 0.12f, 0.05f), markerMat);
         rotating.Add(rotor);
-        Prim(PrimitiveType.Cube, "MotorHousing", t, new Vector3(L / 2f + 0.7f, H - 0.1f, 0), new Vector3(0.5f, 0.45f, 0.45f), motorMat);
+        var housing = Prim(PrimitiveType.Cube, "MotorHousing", t, new Vector3(L / 2f + 0.7f, H - 0.1f, 0), new Vector3(0.5f, 0.45f, 0.45f), motorMat);
 
         var boxes = new GameObject("Boxes");
         boxes.transform.SetParent(t, false);
@@ -123,6 +123,13 @@ public static class IndustrialSceneBuilder
         ctrl.sensor = sensor;
         ctrl.statusLight = light;
 
+        var health = ctrlGO.AddComponent<MotorHealth>();
+        health.housing = housing.GetComponent<Renderer>();
+        ctrl.motorHealth = health;
+
+        var panel = ctrlGO.AddComponent<TelemetryPanel>();
+        panel.controller = ctrl;
+
         // ---- Camera ----
         var cam = Camera.main;
         if (cam != null)
@@ -135,7 +142,7 @@ public static class IndustrialSceneBuilder
         EditorSceneManager.SaveScene(scene, scenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
         AssetDatabase.SaveAssets();
-        Debug.Log("Industrial base scene built: " + scenePath + "  (press Play, then S / X / F / R)");
+        Debug.Log("Industrial base scene built: " + scenePath + "  (press Play, then S / X / F / R / D / M)");
     }
 
     static GameObject Prim(PrimitiveType type, string name, Transform parent, Vector3 pos, Vector3 scale, Material mat)
